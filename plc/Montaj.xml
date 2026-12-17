@@ -1,0 +1,279 @@
+﻿<?xml version="1.0" encoding="utf-8"?>
+<project xmlns="http://www.plcopen.org/xml/tc6_0200">
+  <fileHeader companyName="" productName="CODESYS" productVersion="CODESYS V3.5 SP22 Patch 4" creationDateTime="2026-12-17T17:30:18.1505881" />
+  <contentHeader name="Montaj.project" modificationDateTime="2026-12-17T17:30:18.0932278">
+    <coordinateInfo>
+      <fbd>
+        <scaling x="1" y="1" />
+      </fbd>
+      <ld>
+        <scaling x="1" y="1" />
+      </ld>
+      <sfc>
+        <scaling x="1" y="1" />
+      </sfc>
+    </coordinateInfo>
+    <addData>
+      <data name="http://www.3s-software.com/plcopenxml/projectinformation" handleUnknown="implementation">
+        <ProjectInformation />
+      </data>
+    </addData>
+  </contentHeader>
+  <types>
+    <dataTypes />
+    <pous>
+      <pou name="PLC_PRG" pouType="program">
+        <interface>
+          <localVars>
+            <variable name="sensors">
+              <type>
+                <WORD />
+              </type>
+            </variable>
+            <variable name="demoStart">
+              <type>
+                <BOOL />
+              </type>
+            </variable>
+            <variable name="phase">
+              <type>
+                <UINT />
+              </type>
+            </variable>
+            <variable name="previous">
+              <type>
+                <UINT />
+              </type>
+            </variable>
+            <variable name="faultAt">
+              <type>
+                <UINT />
+              </type>
+            </variable>
+            <variable name="parts">
+              <type>
+                <UINT />
+              </type>
+            </variable>
+            <variable name="coils">
+              <type>
+                <WORD />
+              </type>
+            </variable>
+            <variable name="packet">
+              <type>
+                <UDINT />
+              </type>
+            </variable>
+            <variable name="startEdge">
+              <type>
+                <derived name="R_TRIG" />
+              </type>
+            </variable>
+            <variable name="resetEdge">
+              <type>
+                <derived name="R_TRIG" />
+              </type>
+            </variable>
+            <variable name="dwell">
+              <type>
+                <derived name="TON" />
+              </type>
+            </variable>
+            <variable name="timeout">
+              <type>
+                <derived name="TON" />
+              </type>
+            </variable>
+            <variable name="changed">
+              <type>
+                <BOOL />
+              </type>
+            </variable>
+            <variable name="movingX">
+              <type>
+                <BOOL />
+              </type>
+            </variable>
+            <variable name="movingZ">
+              <type>
+                <BOOL />
+              </type>
+            </variable>
+            <variable name="detected">
+              <type>
+                <BOOL />
+              </type>
+            </variable>
+            <variable name="lidHere">
+              <type>
+                <BOOL />
+              </type>
+            </variable>
+            <variable name="lidFixed">
+              <type>
+                <BOOL />
+              </type>
+            </variable>
+            <variable name="lidLimit">
+              <type>
+                <BOOL />
+              </type>
+            </variable>
+            <variable name="baseHere">
+              <type>
+                <BOOL />
+              </type>
+            </variable>
+            <variable name="baseFixed">
+              <type>
+                <BOOL />
+              </type>
+            </variable>
+            <variable name="baseLimit">
+              <type>
+                <BOOL />
+              </type>
+            </variable>
+            <variable name="leaving">
+              <type>
+                <BOOL />
+              </type>
+            </variable>
+            <variable name="permit">
+              <type>
+                <BOOL />
+              </type>
+            </variable>
+            <addData>
+              <data name="http://www.3s-software.com/plcopenxml/interfaceasplaintext" handleUnknown="implementation">
+                <InterfaceAsPlainText>
+                  <xhtml xmlns="http://www.w3.org/1999/xhtml">PROGRAM PLC_PRG
+VAR
+    sensors : WORD;
+    demoStart : BOOL;
+    phase : UINT;
+    previous : UINT;
+    faultAt : UINT;
+    parts : UINT;
+    coils : WORD;
+    packet : UDINT;
+    startEdge : R_TRIG;
+    resetEdge : R_TRIG;
+    dwell : TON;
+    timeout : TON;
+    changed : BOOL;
+    movingX, movingZ, detected, lidHere, lidFixed, lidLimit : BOOL;
+    baseHere, baseFixed, baseLimit, leaving, permit : BOOL;
+END_VAR</xhtml>
+                </InterfaceAsPlainText>
+              </data>
+            </addData>
+          </localVars>
+        </interface>
+        <body>
+          <ST>
+            <xhtml xmlns="http://www.w3.org/1999/xhtml">// Factory I/O discrete inputs, zero based
+movingX := sensors.0;
+movingZ := sensors.1;
+detected := sensors.2;
+lidHere := sensors.3;
+lidFixed := sensors.4;
+lidLimit := sensors.5;
+baseHere := sensors.6;
+baseFixed := sensors.7;
+baseLimit := sensors.8;
+leaving := sensors.9;
+permit := sensors.12 AND sensors.13 AND sensors.15;
+startEdge(CLK := sensors.10 OR demoStart);
+resetEdge(CLK := sensors.11);
+changed := phase &lt;&gt; previous;
+previous := phase;
+dwell(IN := NOT changed, PT := T#450ms);
+timeout(IN := NOT changed AND phase &gt; 0 AND phase &lt; 200, PT := T#15s);
+
+IF NOT sensors.15 OR resetEdge.Q THEN
+    phase := 0;
+    parts := 0;
+    faultAt := 0;
+ELSIF NOT permit THEN
+    IF phase &lt;&gt; 0 AND phase &lt;&gt; 200 THEN faultAt := phase; phase := 200; END_IF;
+ELSIF timeout.Q THEN
+    faultAt := phase;
+    phase := 200;
+ELSE
+    CASE phase OF
+        0: IF startEdge.Q THEN phase := 5; END_IF;
+        5: IF dwell.Q AND lidLimit AND baseLimit THEN phase := 10; END_IF;
+        10: IF lidHere AND baseHere THEN phase := 15; END_IF;
+        15: IF dwell.Q THEN phase := 20; END_IF;
+        20: IF lidFixed AND baseFixed AND dwell.Q THEN phase := 30; END_IF;
+        30: IF dwell.Q AND NOT movingZ AND detected THEN phase := 35; END_IF;
+        35: IF dwell.Q THEN phase := 40; END_IF;
+        40: IF dwell.Q AND NOT lidFixed THEN phase := 45; END_IF;
+        45: IF dwell.Q AND NOT movingZ AND detected THEN phase := 50; END_IF;
+        50: IF dwell.Q AND NOT movingX AND detected THEN phase := 60; END_IF;
+        60: IF dwell.Q AND NOT movingZ AND detected THEN phase := 65; END_IF;
+        65: IF dwell.Q THEN phase := 70; END_IF;
+        70: IF dwell.Q AND NOT movingZ THEN phase := 75; END_IF;
+        75: IF dwell.Q AND NOT movingX AND NOT baseFixed THEN phase := 80; END_IF;
+        80: IF dwell.Q AND baseLimit THEN phase := 90; END_IF;
+        90: IF leaving THEN phase := 95; END_IF;
+        95: IF NOT leaving THEN
+                parts := (parts + 1) MOD 10000;
+                phase := 5;
+            END_IF;
+        200: ; // Latched fault, reset required
+        ELSE faultAt := phase; phase := 200;
+    END_CASE;
+END_IF;
+
+coils := 0;
+IF phase &gt; 0 AND phase &lt; 200 THEN
+    coils.0 := phase &gt;= 50 AND phase &lt;= 70;
+    coils.1 := (phase &gt;= 30 AND phase &lt;= 40) OR phase = 60 OR phase = 65;
+    coils.2 := phase &gt;= 35 AND phase &lt;= 60;
+    coils.3 := (phase = 10 AND NOT lidHere) OR phase = 15;
+    coils.4 := phase &gt;= 20 AND phase &lt;= 35;
+    coils.6 := (phase = 10 AND NOT baseHere) OR phase = 15 OR phase &gt;= 90;
+    coils.7 := phase &gt;= 20 AND phase &lt;= 70;
+    coils.8 := phase &gt;= 80;
+    coils.9 := TRUE;
+END_IF;
+coils.10 := phase = 200;
+coils.11 := phase = 0 OR phase = 200;
+// One coherent snapshot for the local simulation link
+packet := WORD_TO_UDINT(coils) OR SHL(UINT_TO_UDINT(phase),12) OR SHL(UINT_TO_UDINT(parts MOD 4096),20);</xhtml>
+          </ST>
+        </body>
+        <addData>
+          <data name="http://www.3s-software.com/plcopenxml/interfaceasplaintext" handleUnknown="implementation">
+            <InterfaceAsPlainText>
+              <xhtml xmlns="http://www.w3.org/1999/xhtml">PROGRAM PLC_PRG
+VAR
+    sensors : WORD;
+    demoStart : BOOL;
+    phase : UINT;
+    previous : UINT;
+    faultAt : UINT;
+    parts : UINT;
+    coils : WORD;
+    packet : UDINT;
+    startEdge : R_TRIG;
+    resetEdge : R_TRIG;
+    dwell : TON;
+    timeout : TON;
+    changed : BOOL;
+    movingX, movingZ, detected, lidHere, lidFixed, lidLimit : BOOL;
+    baseHere, baseFixed, baseLimit, leaving, permit : BOOL;
+END_VAR</xhtml>
+            </InterfaceAsPlainText>
+          </data>
+        </addData>
+      </pou>
+    </pous>
+  </types>
+  <instances>
+    <configurations />
+  </instances>
+</project>
